@@ -380,47 +380,131 @@ def grafico(r, destino, vertical=False):
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     from matplotlib import font_manager
+    from matplotlib.patches import FancyBboxPatch
 
-    fonte = "DejaVu Sans"
-    plt.rcParams["font.family"] = fonte
-    fundo, tinta, suave = "#0B1F33", "#F4EFE6", "#C5CFD8"
-    cores = {"ipca": "#FEC23D", "cpi": "#7DC8FF", "dolar": "#2EE59D"}
-    nomes = {"ipca": "IPCA · Brasil", "cpi": "CPI · EUA", "dolar": "Dólar em reais"}
-    if vertical:
-        fig = plt.figure(figsize=(10.8, 19.2), dpi=100, facecolor=fundo)
-    else:
-        fig = plt.figure(figsize=(10.8, 10.56), dpi=100, facecolor=fundo)
+    pasta_fontes = RAIZ / "fontes"
+    if pasta_fontes.is_dir():
+        for arquivo in sorted(pasta_fontes.glob("Inter-*.ttf")):
+            font_manager.fontManager.addfont(str(arquivo))
+    familias = {}
+    for f in font_manager.fontManager.ttflist:
+        if f.name == "Inter" and f.style == "normal":
+            familias[str(f.weight)] = f
+    instaladas = {f.name for f in font_manager.fontManager.ttflist}
+    fonte = "Inter" if "Inter" in instaladas else "DejaVu Sans"
+
+    def iprop(peso="normal", tamanho=16):
+        candidatos = [f for f in font_manager.fontManager.ttflist
+                      if f.name == "Inter" and f.style == "normal"
+                      and Path(f.fname).parent == pasta_fontes]
+        if candidatos:
+            alvo = "Inter-Bold.ttf" if peso == "bold" else "Inter-Regular.ttf"
+            for f in candidatos:
+                if Path(f.fname).name == alvo:
+                    return font_manager.FontProperties(fname=f.fname, size=tamanho)
+        if fonte == "Inter":
+            pesados = [f for f in font_manager.fontManager.ttflist
+                       if f.name == "Inter" and f.style == "normal"
+                       and str(f.weight) in ("700", "800", "bold")]
+            if peso == "bold" and not pesados:
+                peso = "normal"
+        return font_manager.FontProperties(family=fonte, weight=peso, size=tamanho)
+
+    fundo, tinta, suave = "#F4EFE6", "#22211E", "#514D45"
+    cores = {"ipca": "#C98200", "cpi": "#2563EB", "dolar": "#08A877"}
+    textos_cores = {"ipca": "#A86600", "cpi": "#2563EB", "dolar": "#07845E"}
+    H = 19.2 if vertical else 10.56
+    fig = plt.figure(figsize=(10.8, H), dpi=100, facecolor=fundo)
 
     L = r["linhas"]
     P = r["projecao"]
     n = len(L) - 1
+
+    def texto(x, y, conteudo, tamanho, cor=tinta, peso="normal", **kw):
+        return texto_fig(fig, x, 1 - y / H, conteudo, color=cor,
+                         fontproperties=iprop(peso, tamanho), va="top", **kw)
+
     if vertical:
-        topo = 0.88
-        ax = fig.add_axes([0.12, 0.30, 0.78, 0.43], facecolor=fundo)
+        inicio = 1.55
+        card_top, card_bottom = 4.35, 14.95
+        titulo = 43
     else:
-        topo = 0.955
-        ax = fig.add_axes([0.12, 0.255, 0.82, 0.485], facecolor=fundo)
+        inicio = 0.38
+        card_top, card_bottom = 2.15, 8.95
+        titulo = 36
 
-    texto_fig(fig, 0.07, topo, "O preço de deixar o dinheiro parado", color=tinta,
-             fontsize=29 if not vertical else 31, fontweight="bold", va="top")
-    texto_fig(fig, 0.07, topo - (0.052 if not vertical else 0.035),
-             "Poder de compra: %s reais de %s = %s reais" % (
-                 num(r["valor"], 0 if float(r["valor"]).is_integer() else 2),
-                 r["ano"], num(r["poder_compra"])),
-             color=cores["ipca"], fontsize=23, fontweight="bold", va="top")
+    texto(0.065, inicio, "PASSO 0 · INFLAÇÃO E DÓLAR", 14 if not vertical else 17,
+          cor="#716B60", peso="bold")
+    from_title_y = inicio + (0.78 if vertical else 0.34)
+    if vertical:
+        texto(0.065, inicio + 0.43, "O preço de deixar", titulo, peso="bold")
+        texto(0.065, inicio + 1.13, "o dinheiro parado", titulo, peso="bold")
+        sub_y = inicio + 2.00
+    else:
+        texto(0.065, from_title_y, "O preço de deixar o dinheiro parado", titulo, peso="bold")
+        sub_y = inicio + 1.03
+    texto(0.065, sub_y,
+          "Poder de compra: %s reais de %s = %s reais" % (
+              num(r["valor"], 0 if float(r["valor"]).is_integer() else 2),
+              r["ano"], num(r["poder_compra"])),
+          25 if vertical else 21, cor=suave)
 
-    for i, s in enumerate(("ipca", "cpi", "dolar")):
-        ys = [float("nan") if x[s] is None else x[s] for x in L]
-        label = "%s  %s" % (nomes[s], pct(L[-1][s] / 100 - 1))
-        ax.plot(range(len(L)), ys, color=cores[s], linewidth=3.4, label=label)
+    card = FancyBboxPatch((0.045, 1 - card_bottom / H), 0.91,
+                          (card_bottom - card_top) / H,
+                          boxstyle="round,pad=0,rounding_size=0.018",
+                          transform=fig.transFigure, facecolor="#FFFFFF",
+                          edgecolor="#E4DDD0", linewidth=1.2, zorder=-2)
+    fig.add_artist(card)
+
+    if vertical:
+        nomes = {"ipca": "IPCA · Brasil", "cpi": "CPI · Estados Unidos", "dolar": "Dólar em reais"}
+        for i, serie in enumerate(("dolar", "ipca", "cpi")):
+            y = card_top + 0.40 + i * 0.62
+            from matplotlib.lines import Line2D
+            yy = 1 - (y + 0.18) / H
+            fig.add_artist(Line2D([0.09, 0.145], [yy, yy], transform=fig.transFigure,
+                                  color=cores[serie], linewidth=6, solid_capstyle="round"))
+            texto(0.17, y, nomes[serie], 23, peso="bold")
+            texto(0.91, y, pct(L[-1][serie] / 100 - 1), 23,
+                  cor=textos_cores[serie], peso="bold", ha="right")
+        ax_top = card_top + 2.65
+        ax_bottom = card_bottom - 0.85
+    else:
+        from matplotlib.lines import Line2D
+        posicoes = [0.085, 0.365, 0.665]
+        curtos = {"ipca": "IPCA", "cpi": "CPI EUA", "dolar": "Dólar"}
+        for x, serie in zip(posicoes, ("ipca", "cpi", "dolar")):
+            y = card_top + 0.32
+            yy = 1 - (y + 0.13) / H
+            fig.add_artist(Line2D([x, x + 0.032], [yy, yy], transform=fig.transFigure,
+                                  color=cores[serie], linewidth=5, solid_capstyle="round"))
+            texto(x + 0.043, y, "%s %s" % (curtos[serie], pct(L[-1][serie] / 100 - 1)),
+                  15.5, peso="bold")
+        ax_top = card_top + 1.15
+        ax_bottom = card_bottom - 0.65
+
+    ax = fig.add_axes([0.145, 1 - ax_bottom / H, 0.755, (ax_bottom - ax_top) / H],
+                      facecolor="#FFFFFF")
+    ax.axvspan(n, n + len(P), color="#F4EFE6", alpha=0.9, linewidth=0, zorder=0)
+    for serie in ("cpi", "ipca", "dolar"):
+        ys = [float("nan") if x[serie] is None else x[serie] for x in L]
+        ax.plot(range(len(L)), ys, color=cores[serie],
+                linewidth=4.8 if vertical else 4.0,
+                solid_capstyle="round", solid_joinstyle="round", zorder=3)
         ax.plot([n] + [n + j + 1 for j in range(len(P))],
-                [L[-1][s]] + [x[s] for x in P],
-                color=cores[s], linewidth=3.0, linestyle=(0, (4, 3)))
-        ax.scatter([n], [L[-1][s]], color=cores[s], s=38, zorder=4)
+                [L[-1][serie]] + [x[serie] for x in P],
+                color=cores[serie], linewidth=4.2 if vertical else 3.5,
+                linestyle=(0, (3, 2.2)), zorder=3)
+        ax.scatter([n], [L[-1][serie]], color=cores[serie], s=48,
+                   edgecolors="#FFFFFF", linewidths=1.2, zorder=4)
 
-    ax.axhline(100, color=suave, linewidth=1, alpha=0.45)
-    ax.axvspan(n, n + len(P), color="#FFFFFF", alpha=0.07, linewidth=0)
-    ax.axvline(n, color=suave, linewidth=1.2, linestyle=":")
+    ax.axhline(100, color="#CFC7B9", linewidth=1.2, zorder=1)
+    ax.axvline(n, color="#BDB4A5", linewidth=1.2, linestyle=":", zorder=1)
+    ax.annotate("Área sombreada: simulação", xy=(1, 1), xycoords="axes fraction",
+                xytext=(0, 12), textcoords="offset points",
+                ha="right", va="bottom", color=suave,
+                fontproperties=iprop("normal", 14 if vertical else 12))
+
     ticks, labels = [0], [str(r["ano"])]
     anos = list(range(r["ano"] + 1, int(r["fim"][:4]) + 1))
     passo = max(1, math.ceil((len(anos) + 1) / 7))
@@ -431,26 +515,21 @@ def grafico(r, destino, vertical=False):
                 ticks.append(idx)
                 labels.append(str(y))
     ax.set_xticks(ticks)
-    ax.set_xticklabels(labels, color=tinta, fontsize=14)
-    ax.tick_params(axis="y", colors=tinta, labelsize=14)
-    ax.tick_params(axis="x", length=0)
+    ax.set_xticklabels(labels)
+    eixo = 16 if vertical else 14
+    for t in ax.get_xticklabels() + ax.get_yticklabels():
+        t.set_fontproperties(iprop("normal", eixo))
+    ax.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(
+        lambda v, _: "%d" % v))
+    ax.tick_params(axis="both", colors=suave, length=0, pad=8)
     ax.set_xlim(-1, n + len(P))
-    ax.set_ylabel("Índice (início = 100)", color=suave, fontsize=15)
-    ax.grid(axis="y", color="#FFFFFF", alpha=0.12)
+    ax.set_ylabel("Índice (início = 100)", color=suave, fontproperties=iprop("normal", 15 if vertical else 13.5))
+    ax.yaxis.labelpad = 10
+    ax.grid(axis="y", color="#EEEAE2", linewidth=1)
+    ax.set_axisbelow(True)
     for side in ax.spines.values():
         side.set_visible(False)
-    handles, _ = ax.get_legend_handles_labels()
-    curtos = ["%s: %s" % (
-        {"ipca": "IPCA", "cpi": "CPI EUA", "dolar": "Dólar"}[s],
-        pct(L[-1][s] / 100 - 1)) for s in ("ipca", "cpi", "dolar")]
-    leg = ax.legend(handles, curtos, loc="lower left", bbox_to_anchor=(-0.02, 1.01),
-                    ncol=3, frameon=False, fontsize=16, handlelength=1.3,
-                    columnspacing=1.0, handletextpad=0.5, borderaxespad=0)
-    for t in leg.get_texts():
-        t.set_color(tinta)
 
-    y0 = 0.165 if not vertical else 0.235
-    dy = 0.031 if not vertical else 0.024
     fonte_cpi = "FRED / BLS" if r["fontes"]["cpi"].startswith("FRED") else "BLS"
     rodape = [
         ("Tracejado: simulação de 12 meses, repetindo o ritmo recente. Não é previsão.", tinta),
@@ -458,8 +537,10 @@ def grafico(r, destino, vertical=False):
         ("Fontes: Banco Central (SGS 433 e 1) e %s. Consulta: %s." % (fonte_cpi, r["consultado_em"][:10]), suave),
         (D, suave),
     ]
-    for i, (texto, cor) in enumerate(rodape):
-        texto_fig(fig, 0.07, y0 - i * dy, texto, color=cor, fontsize=13.5)
+    for i, (conteudo, cor) in enumerate(rodape):
+        texto(0.065, card_bottom + (0.40 if vertical else 0.25) + i * (0.43 if vertical else 0.30),
+              conteudo, 14.5 if vertical else 13.5, cor=cor)
+
     fig.savefig(str(destino), dpi=100, facecolor=fundo)
     plt.close(fig)
 
