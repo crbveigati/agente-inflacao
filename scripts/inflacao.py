@@ -456,11 +456,11 @@ def grafico(r, destino, vertical=False):
 
     if vertical:
         inicio = 1.55
-        card_top, card_bottom = 4.35, 14.95
+        card_top, card_bottom = 4.95, 15.30
         titulo = 43
     else:
         inicio = 0.38
-        card_top, card_bottom = 2.15, 8.95
+        card_top, card_bottom = 2.52, 8.96
         titulo = 36
 
     texto(0.065, inicio, "PASSO 0 · INFLAÇÃO E DÓLAR", 14 if not vertical else 17,
@@ -473,11 +473,14 @@ def grafico(r, destino, vertical=False):
     else:
         texto(0.065, from_title_y, "O preço de deixar o dinheiro parado", titulo, peso="bold")
         sub_y = inicio + 1.03
-    texto(0.065, sub_y,
-          "Poder de compra: %s reais de %s = %s reais" % (
-              num(r["valor"], 0 if float(r["valor"]).is_integer() else 2),
-              r["ano"], num(r["poder_compra"])),
-          25 if vertical else 21, cor=suave)
+    valor = num(r["valor"], 0 if float(r["valor"]).is_integer() else 2)
+    # Valor muito grande diminui a letra, para as frases caberem na largura.
+    def cabe(frase):
+        return min(25, 25 * 56 / len(frase)) if vertical else min(21, 21 * 64 / len(frase))
+    passado = "Poder de compra: %s reais de %s = %s reais" % (valor, r["ano"], num(r["poder_compra"]))
+    futuro = "Em 1 ano, se o ritmo se repetir: %s reais = %s" % (valor, num(r["poder_compra_futuro"]))
+    texto(0.065, sub_y, passado, cabe(passado), cor=suave)
+    texto(0.065, sub_y + (0.56 if vertical else 0.45), futuro, cabe(futuro), peso="bold")
 
     card = FancyBboxPatch((0.045, 1 - card_bottom / H), 0.91,
                           (card_bottom - card_top) / H,
@@ -530,7 +533,7 @@ def grafico(r, destino, vertical=False):
 
     ax.axhline(100, color="#CFC7B9", linewidth=1.2, zorder=1)
     ax.axvline(n, color="#BDB4A5", linewidth=1.2, linestyle=":", zorder=1)
-    ax.annotate("Área sombreada: simulação", xy=(1, 1), xycoords="axes fraction",
+    ax.annotate("Área sombreada: simulação do próximo ano", xy=(1, 1), xycoords="axes fraction",
                 xytext=(0, 12), textcoords="offset points",
                 ha="right", va="bottom", color=suave,
                 fontproperties=iprop("normal", 14 if vertical else 12))
