@@ -38,9 +38,68 @@ Se `python` não funcionar, tente `py`.
 
     .venv/bin/python scripts/inflacao.py --abrir
 
+## Resumo da manhã · v1.2
+
+O comando **/resumo-da-manha** baixa dados públicos, sem chave de API, e deixa um resumo curto com fonte e data:
+
+- **Dólar:** PTAX de venda. Banco Central, SGS 1.
+- **Selic:** meta Selic, que é o juro básico do Brasil. Banco Central, SGS 432.
+- **Preços daqui:** IPCA acumulado em 12 meses. Banco Central, SGS 13522.
+- **Juros lá fora:** título do Tesouro dos EUA de 10 anos. FRED, DGS10.
+- **Inflação dos EUA:** CPI. FRED, CPIAUCNS.
+
+O texto compara cada número com a leitura anterior, não faz previsão e termina com "Você decide."
+
+Windows:
+
+    .venv\Scripts\python.exe scripts\resumo_da_manha.py
+
+Mac:
+
+    .venv/bin/python scripts/resumo_da_manha.py
+
+Arquivos gerados:
+
+- `saidas/resumo-da-manha.md`: o texto.
+- `saidas/resumo-da-manha.png`: gráfico de 1080x1056, fundo claro.
+- `saidas/resumo-da-manha-vertical.png`: gráfico vertical de 1080x1920.
+- `saidas/resumo-da-manha.json`: números, fontes e datas.
+
+### Rodar todo dia às 8h
+
+O agendamento não vem ligado. Você liga no seu computador, se quiser.
+
+**Windows, Agendador de Tarefas**
+
+1. Abra o **Agendador de Tarefas**.
+2. Escolha **Criar Tarefa Básica**.
+3. Nome: **Resumo da manhã**.
+4. Disparo: **Diariamente**, às **08:00**.
+5. Ação: **Iniciar um programa**.
+6. Programa: o caminho do Python do ambiente, por exemplo `C:\Users\voce\agente-inflacao\.venv\Scripts\python.exe`.
+7. Argumentos: `scripts\resumo_da_manha.py`
+8. Iniciar em: a pasta `agente-inflacao`.
+
+**Mac, cron**
+
+No Terminal, digite `crontab -e` e acrescente uma linha, trocando o caminho:
+
+    0 8 * * * /CAMINHO/agente-inflacao/.venv/bin/python /CAMINHO/agente-inflacao/scripts/resumo_da_manha.py
+
+**Mac, launchd**
+
+Copie `exemplos/macos-resumo-da-manha.plist`, troque `/CAMINHO/agente-inflacao` pelo caminho real e salve em `~/Library/LaunchAgents/`. Depois:
+
+    launchctl load ~/Library/LaunchAgents/macos-resumo-da-manha.plist
+
+**GitHub Actions**
+
+O exemplo está em `exemplos/github-actions-resumo-da-manha.yml`. Ele não está em `.github/workflows`, então não roda sozinho. Para usar, copie o arquivo para `.github/workflows/resumo-da-manha.yml` no seu fork. O horário é 11:00 UTC, que é 08:00 em Brasília. O resultado fica nos artefatos da execução.
+
+
 ## Conversar com o Claude Code
 
-Instale o Claude Code seguindo https://code.claude.com/docs/pt/overview. Na pasta **agente-inflacao**, digite `claude` e depois **/inflacao**.
+Instale o Claude Code seguindo https://code.claude.com/docs/pt/overview. Na pasta **agente-inflacao**, digite `claude` e depois **/inflacao** ou **/resumo-da-manha**.
 
 ## Opções
 

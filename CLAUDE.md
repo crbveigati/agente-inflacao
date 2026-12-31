@@ -32,3 +32,16 @@ Se o ambiente virtual ainda não existir, siga o guia do README.md para criá-lo
 - Não faça operações e não se conecte a corretoras.
 - Não prometa lucro e não envie sinais de compra ou venda.
 - Termine com: "Conteúdo educacional. Não é recomendação individual de investimento."
+
+
+## /resumo-da-manha
+
+Quando a pessoa usar /resumo-da-manha, rode o script e mostre o resumo.
+
+No Windows:
+.venv/Scripts/python.exe scripts/resumo_da_manha.py
+
+No Mac:
+.venv/bin/python scripts/resumo_da_manha.py
+
+Mostre saidas/resumo-da-manha.md e saidas/resumo-da-manha-vertical.png. Use somente os números do script, com fonte e data. Não faça previsão e não recomende investimento. Termine com "Você decide." e com o aviso educacional.
