@@ -2,7 +2,7 @@
 
 ## v1.3 · 31/12/2026
 
-- **/inflacao** mostra o futuro: nova imagem com a simulação do próximo ano, mês a mês, parado e em dólar.
+- **/inflacao** mostra o futuro: nova imagem com a simulação de 1, 5 e 10 anos, parado e em dólar.
 - O relatório começa pelo próximo ano, e o gráfico das três curvas traz a mesma projeção escrita.
 
 ## v1.2 · 31/12/2026

@@ -119,7 +119,7 @@ Exemplo no Mac: `.venv/bin/python scripts/inflacao.py --ano 2020 --valor 1000 --
 
 ## Arquivos
 
-- `saidas/futuro.png` e `saidas/futuro-vertical.png`: simulação do próximo ano, em 1080x1056 e 1080x1920.
+- `saidas/futuro.png` e `saidas/futuro-vertical.png`: simulação de 1, 5 e 10 anos, em 1080x1056 e 1080x1920.
 - `saidas/inflacao.png`: gráfico de 1080x1056, bom para a metade de cima de um Reel.
 - `saidas/inflacao-vertical.png`: gráfico vertical de 1080x1920.
 - `saidas/inflacao.md`: relatório.

@@ -309,7 +309,12 @@ def relatorio(r, origem):
             reais(v), reais(v), reais(r["poder_compra_futuro"]), mes(r["fim"])),
         "• %s em dólar: valeriam %s e comprariam o que %s compravam no fim de %s, sem custos e impostos." % (
             reais(v), reais(r["em_dolar_futuro"]), reais(r["poder_compra_dolar_futuro"]), mes(r["fim"])),
-        "O dólar também cai: esta conta só repete o ritmo recente. Não é previsão.",
+    ] + [
+        "• Em %d anos: parados compram o que %s compram agora; em dólar, o que %s compram agora." % (
+            n, reais(v / (1 + r["ritmo_anual"]["ipca"]) ** n),
+            reais(v * ((1 + r["ritmo_anual"]["dolar"]) / (1 + r["ritmo_anual"]["ipca"])) ** n)) for n in (5, 10)
+    ] + [
+        "O dólar também cai: esta conta só repete o ritmo recente. Quanto mais longe, mais incerta. Não é previsão.",
         "",
         "AS TRÊS CURVAS",
         "• IPCA (Brasil): " + pct(z["ipca"] / 100 - 1),
@@ -579,7 +584,7 @@ def grafico(r, destino, vertical=False):
 
 
 def futuro(r, destino, vertical=False):
-    """Só o próximo ano: quanto o dinheiro de hoje vai comprar, mês a mês, se o ritmo recente se repetir."""
+    """O futuro: quanto o dinheiro de hoje compra em 1, 5 e 10 anos, se o ritmo recente se repetir."""
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -601,36 +606,35 @@ def futuro(r, destino, vertical=False):
         if largura > 945:
             t.set_fontproperties(letra(peso, tamanho * 945 / largura))
 
-    v, fim = r["valor"], r["projecao"][-1]["mes"]
+    v = r["valor"]
     valor = num(v, 0 if float(v).is_integer() else 2)
     i, d = 1 + r["ritmo_anual"]["ipca"], 1 + r["ritmo_anual"]["dolar"]
-    parado = [v / i ** (n / 12) for n in range(13)]
-    dolar = [v * (d / i) ** (n / 12) for n in range(13)]
+    parado = [v / i ** n for n in range(11)]
+    dolar = [v * (d / i) ** n for n in range(11)]
 
     if vertical:
         ys, card_top, card_bottom = (1.55, 1.98, 2.68, 3.62, 4.12), 6.05, 15.30
     else:
         ys, card_top, card_bottom = (0.38, 0.70, None, 1.42, 1.80), 3.50, 8.96
-    texto(ys[0], "O FUTURO · SIMULAÇÃO ATÉ " + mes(fim), 17 if vertical else 14, "#716B60", "bold")
+    texto(ys[0], "O FUTURO · SIMULAÇÃO", 17 if vertical else 14, "#716B60", "bold")
     if vertical:
         texto(ys[1], "Daqui a 1 ano,", 43, peso="bold")
         texto(ys[2], "seus %s reais parados" % valor, 43, peso="bold")
     else:
         texto(ys[1], "Daqui a 1 ano, seus %s reais parados" % valor, 36, peso="bold")
     texto(ys[3], "se a inflação repetir o ritmo, compram o que hoje custa", 25 if vertical else 21, suave)
-    texto(ys[4], reais(parado[-1]), 96 if vertical else 80, "#A86600", "bold")
+    texto(ys[4], reais(parado[1]), 96 if vertical else 80, "#A86600", "bold")
 
     fig.add_artist(FancyBboxPatch((0.045, 1 - card_bottom / H), 0.91, (card_bottom - card_top) / H,
                                   boxstyle="round,pad=0,rounding_size=0.018", transform=fig.transFigure,
                                   facecolor="#FFFFFF", edgecolor="#E4DDD0", linewidth=1.2, zorder=-2))
     alto, baixo = card_top + (1.25 if vertical else 0.90), card_bottom - (0.95 if vertical else 0.72)
     ax = fig.add_axes([0.085, 1 - baixo / H, 0.60, (baixo - alto) / H], facecolor="#FFFFFF")
-    texto_fig(fig, 0.085, 1 - (card_top + (0.45 if vertical else 0.30)) / H, "O que %s reais compram, mês a mês" % valor,
+    texto_fig(fig, 0.085, 1 - (card_top + (0.45 if vertical else 0.30)) / H, "E em 5 e 10 anos? O que %s reais compram" % valor,
               color=tinta, fontproperties=letra("bold", 20 if vertical else 16), va="top")
     pontos = parado + dolar
     folga = (max(pontos) - min(pontos)) or v * 0.01
     baixo_y, alto_y = min(pontos) - folga * 0.18, max(pontos) + folga * 0.18
-    ax.axhline(v, color="#CFC7B9", linewidth=1.2, linestyle=":", zorder=1)
     series = [("Parados", parado, "#C98200"), ("Em dólar", dolar, "#08A877")]
     # Os nomes ficam no fim de cada linha. Se as linhas terminarem juntas, eles se afastam.
     lugar = {nome: s[-1] for nome, s, _ in series}
@@ -640,33 +644,38 @@ def futuro(r, destino, vertical=False):
         meio = (lugar[acima] + lugar[abaixo]) / 2
         lugar[acima], lugar[abaixo] = meio + minimo / 2, meio - minimo / 2
     for nome, s, cor in series:
-        ax.plot(range(13), s, color=cor, linewidth=4.8 if vertical else 4, linestyle=(0, (3, 2.2)), zorder=3, clip_on=False)
-        ax.scatter([12], [s[-1]], color=cor, s=95, edgecolors="#FFFFFF", linewidths=1.5, zorder=4, clip_on=False)
+        ax.plot(range(11), s, color=cor, linewidth=4.8 if vertical else 4, linestyle=(0, (3, 2.2)), zorder=3, clip_on=False)
+        ax.scatter([1, 5, 10], [s[1], s[5], s[10]], color=cor, s=95, edgecolors="#FFFFFF", linewidths=1.5, zorder=4, clip_on=False)
         for conteudo, peso, tam, desvio in ((nome, "normal", 17 if vertical else 14.5, 3), (reais(s[-1]), "bold", 23 if vertical else 19, -3)):
-            t = ax.annotate(conteudo, xy=(12, lugar[nome]), xytext=(18, desvio), textcoords="offset points", ha="left",
+            t = ax.annotate(conteudo, xy=(10, lugar[nome]), xytext=(18, desvio), textcoords="offset points", ha="left",
                             va="bottom" if desvio > 0 else "top", color=tinta, fontproperties=letra(peso, tam), annotation_clip=False)
             t.set_parse_math(False)
             sobra = 1010 - t.get_window_extent(fig.canvas.get_renderer()).x1
             if sobra < 0:
                 t.set_fontproperties(letra(peso, max(8, tam * (1 + sobra / t.get_window_extent(fig.canvas.get_renderer()).width))))
-    ax.set_xlim(0, 12)
+    ax.set_xlim(0, 10)
     ax.set_ylim(baixo_y, alto_y)
-    ax.set_xticks([0, 6, 12])
-    ax.set_xticklabels(["Hoje", "6 meses", "1 ano"])
+    ax.set_xticks([1, 5, 10])
+    ax.set_xticklabels(["1 ano", "5 anos", "10 anos"])
     ax.yaxis.set_visible(False)
     for t in ax.get_xticklabels():
         t.set_fontproperties(letra("normal", 17 if vertical else 14))
-    ax.get_xticklabels()[0].set_ha("left")
     ax.tick_params(axis="x", colors=suave, length=0, pad=10)
-    t = ax.annotate(reais(v), xy=(0, v), xytext=(0, 9), textcoords="offset points", ha="left", va="bottom", color=suave,
-                    fontproperties=letra("normal", 16 if vertical else 13.5))
-    t.set_parse_math(False)
+    # Valores de 1 e 5 anos: a linha de cima leva o número em cima; a de baixo, embaixo.
+    for nome, s, _ in series:
+        for ano in (1, 5):
+            em_cima = nome == acima
+            numero = reais(s[ano])
+            t = ax.annotate(numero, xy=(ano, s[ano]), xytext=(0, 13 if em_cima else (-50 if vertical else -26)), textcoords="offset points",
+                            ha="center" if len(numero) < 12 else "left", va="bottom" if em_cima else "top", color=tinta,
+                            fontproperties=letra("bold", min(1, 13 / len(numero)) * (17 if vertical else 14.5)))
+            t.set_parse_math(False)
     for lado in ax.spines.values():
         lado.set_visible(False)
 
     rodape = [
-        ("Simulação: repete a inflação (%s) e o dólar (%s) dos últimos 12 meses." % (pct(i - 1), pct(d - 1)), tinta),
-        ("Não é previsão. O dólar pode cair. Sem taxas, impostos ou rendimento. Escala ampliada.", tinta),
+        ("Simulação: repete todo ano a inflação (%s) e o dólar (%s) dos últimos 12 meses." % (pct(i - 1), pct(d - 1)), tinta),
+        ("Não é previsão: quanto mais longe, mais incerto. O dólar pode cair. Sem taxas ou rendimento. Escala ampliada.", tinta),
         ("Hoje = preços do fim de %s. Fontes: Banco Central. Consulta: %s." % (mes(r["fim"]), r["consultado_em"][:10]), suave),
         (D, suave),
     ]
