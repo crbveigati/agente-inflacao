@@ -362,6 +362,27 @@ def relatorio(r, origem):
     return "\n".join(out) + "\n"
 
 
+def em_markdown(texto):
+    # O mesmo relatório, com títulos e listas de verdade, para abrir formatado no VS Code, no GitHub e no chat.
+    out = []
+    for i, linha in enumerate(texto.splitlines()):
+        if not linha:
+            continue
+        if linha.startswith("• "):
+            item = "- " + linha[2:]
+            if out and out[-1].startswith("- "):
+                out[-1] += "\n" + item
+            else:
+                out.append(item)
+        elif i == 0:
+            out.append("# " + linha)
+        elif linha.split(" · ")[0].isupper():
+            out.append("## " + linha)
+        else:
+            out.append(linha)
+    return "\n\n".join(out) + "\n"
+
+
 def texto_fig(fig, x, y, texto, **kw):
     # Evita que dois cifrões sejam interpretados como fórmula matemática.
     from matplotlib import rcParams
@@ -618,7 +639,7 @@ def principal():
         # Gera primeiro os arquivos temporários para preservar a saída anterior se algo falhar.
         grafico(r, destino / "inflacao.tmp.png", vertical=False)
         grafico(r, destino / "inflacao-vertical.tmp.png", vertical=True)
-        (destino / "inflacao.tmp.md").write_text(texto, encoding="utf-8")
+        (destino / "inflacao.tmp.md").write_text(em_markdown(texto), encoding="utf-8")
         r["origem"] = origem
         (destino / "inflacao.tmp.json").write_text(json.dumps(r, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         with (destino / "inflacao.tmp.csv").open("w", encoding="utf-8-sig", newline="") as f:
