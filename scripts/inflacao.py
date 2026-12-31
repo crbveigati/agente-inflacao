@@ -578,6 +578,104 @@ def grafico(r, destino, vertical=False):
     plt.close(fig)
 
 
+def futuro(r, destino, vertical=False):
+    """Só o próximo ano: quanto o dinheiro de hoje vai comprar, mês a mês, se o ritmo recente se repetir."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from matplotlib.font_manager import FontProperties
+    from matplotlib.patches import FancyBboxPatch
+
+    def letra(peso, tamanho):
+        arquivo = RAIZ / "fontes" / ("Inter-Bold.ttf" if peso == "bold" else "Inter-Regular.ttf")
+        return FontProperties(fname=str(arquivo), size=tamanho) if arquivo.is_file() else FontProperties(family="DejaVu Sans", weight=peso, size=tamanho)
+
+    fundo, tinta, suave = "#F4EFE6", "#22211E", "#514D45"
+    H = 19.2 if vertical else 10.56
+    fig = plt.figure(figsize=(10.8, H), dpi=100, facecolor=fundo)
+
+    def texto(y, conteudo, tamanho, cor=tinta, peso="normal"):
+        t = texto_fig(fig, 0.065, 1 - y / H, conteudo, color=cor, fontproperties=letra(peso, tamanho), va="top")
+        # Valor muito grande diminui a letra, para caber na largura.
+        largura = t.get_window_extent(fig.canvas.get_renderer()).width
+        if largura > 945:
+            t.set_fontproperties(letra(peso, tamanho * 945 / largura))
+
+    v, fim = r["valor"], r["projecao"][-1]["mes"]
+    valor = num(v, 0 if float(v).is_integer() else 2)
+    i, d = 1 + r["ritmo_anual"]["ipca"], 1 + r["ritmo_anual"]["dolar"]
+    parado = [v / i ** (n / 12) for n in range(13)]
+    dolar = [v * (d / i) ** (n / 12) for n in range(13)]
+
+    if vertical:
+        ys, card_top, card_bottom = (1.55, 1.98, 2.68, 3.62, 4.12), 6.05, 15.30
+    else:
+        ys, card_top, card_bottom = (0.38, 0.70, None, 1.42, 1.80), 3.50, 8.96
+    texto(ys[0], "O FUTURO · SIMULAÇÃO ATÉ " + mes(fim), 17 if vertical else 14, "#716B60", "bold")
+    if vertical:
+        texto(ys[1], "Daqui a 1 ano,", 43, peso="bold")
+        texto(ys[2], "seus %s reais parados" % valor, 43, peso="bold")
+    else:
+        texto(ys[1], "Daqui a 1 ano, seus %s reais parados" % valor, 36, peso="bold")
+    texto(ys[3], "se a inflação repetir o ritmo, compram o que hoje custa", 25 if vertical else 21, suave)
+    texto(ys[4], reais(parado[-1]), 96 if vertical else 80, "#A86600", "bold")
+
+    fig.add_artist(FancyBboxPatch((0.045, 1 - card_bottom / H), 0.91, (card_bottom - card_top) / H,
+                                  boxstyle="round,pad=0,rounding_size=0.018", transform=fig.transFigure,
+                                  facecolor="#FFFFFF", edgecolor="#E4DDD0", linewidth=1.2, zorder=-2))
+    alto, baixo = card_top + (1.25 if vertical else 0.90), card_bottom - (0.95 if vertical else 0.72)
+    ax = fig.add_axes([0.085, 1 - baixo / H, 0.60, (baixo - alto) / H], facecolor="#FFFFFF")
+    texto_fig(fig, 0.085, 1 - (card_top + (0.45 if vertical else 0.30)) / H, "O que %s reais compram, mês a mês" % valor,
+              color=tinta, fontproperties=letra("bold", 20 if vertical else 16), va="top")
+    pontos = parado + dolar
+    folga = (max(pontos) - min(pontos)) or v * 0.01
+    baixo_y, alto_y = min(pontos) - folga * 0.18, max(pontos) + folga * 0.18
+    ax.axhline(v, color="#CFC7B9", linewidth=1.2, linestyle=":", zorder=1)
+    series = [("Parados", parado, "#C98200"), ("Em dólar", dolar, "#08A877")]
+    # Os nomes ficam no fim de cada linha. Se as linhas terminarem juntas, eles se afastam.
+    lugar = {nome: s[-1] for nome, s, _ in series}
+    minimo = (alto_y - baixo_y) * (0.13 if vertical else 0.21)
+    acima, abaixo = sorted(lugar, key=lugar.get, reverse=True)
+    if lugar[acima] - lugar[abaixo] < minimo:
+        meio = (lugar[acima] + lugar[abaixo]) / 2
+        lugar[acima], lugar[abaixo] = meio + minimo / 2, meio - minimo / 2
+    for nome, s, cor in series:
+        ax.plot(range(13), s, color=cor, linewidth=4.8 if vertical else 4, linestyle=(0, (3, 2.2)), zorder=3, clip_on=False)
+        ax.scatter([12], [s[-1]], color=cor, s=95, edgecolors="#FFFFFF", linewidths=1.5, zorder=4, clip_on=False)
+        for conteudo, peso, tam, desvio in ((nome, "normal", 17 if vertical else 14.5, 3), (reais(s[-1]), "bold", 23 if vertical else 19, -3)):
+            t = ax.annotate(conteudo, xy=(12, lugar[nome]), xytext=(18, desvio), textcoords="offset points", ha="left",
+                            va="bottom" if desvio > 0 else "top", color=tinta, fontproperties=letra(peso, tam), annotation_clip=False)
+            t.set_parse_math(False)
+            sobra = 1010 - t.get_window_extent(fig.canvas.get_renderer()).x1
+            if sobra < 0:
+                t.set_fontproperties(letra(peso, max(8, tam * (1 + sobra / t.get_window_extent(fig.canvas.get_renderer()).width))))
+    ax.set_xlim(0, 12)
+    ax.set_ylim(baixo_y, alto_y)
+    ax.set_xticks([0, 6, 12])
+    ax.set_xticklabels(["Hoje", "6 meses", "1 ano"])
+    ax.yaxis.set_visible(False)
+    for t in ax.get_xticklabels():
+        t.set_fontproperties(letra("normal", 17 if vertical else 14))
+    ax.get_xticklabels()[0].set_ha("left")
+    ax.tick_params(axis="x", colors=suave, length=0, pad=10)
+    t = ax.annotate(reais(v), xy=(0, v), xytext=(0, 9), textcoords="offset points", ha="left", va="bottom", color=suave,
+                    fontproperties=letra("normal", 16 if vertical else 13.5))
+    t.set_parse_math(False)
+    for lado in ax.spines.values():
+        lado.set_visible(False)
+
+    rodape = [
+        ("Simulação: repete a inflação (%s) e o dólar (%s) dos últimos 12 meses." % (pct(i - 1), pct(d - 1)), tinta),
+        ("Não é previsão. O dólar pode cair. Sem taxas, impostos ou rendimento. Escala ampliada.", tinta),
+        ("Hoje = preços do fim de %s. Fontes: Banco Central. Consulta: %s." % (mes(r["fim"]), r["consultado_em"][:10]), suave),
+        (D, suave),
+    ]
+    for n, (conteudo, cor) in enumerate(rodape):
+        texto(card_bottom + (0.40 if vertical else 0.25) + n * (0.43 if vertical else 0.30), conteudo, 14.5 if vertical else 13.5, cor)
+    fig.savefig(str(destino), dpi=100, facecolor=fundo)
+    plt.close(fig)
+
+
 def abrir(caminho):
     try:
         if sys.platform.startswith("win"):
@@ -651,6 +749,8 @@ def principal():
         # Gera primeiro os arquivos temporários para preservar a saída anterior se algo falhar.
         grafico(r, destino / "inflacao.tmp.png", vertical=False)
         grafico(r, destino / "inflacao-vertical.tmp.png", vertical=True)
+        futuro(r, destino / "futuro.tmp.png", vertical=False)
+        futuro(r, destino / "futuro-vertical.tmp.png", vertical=True)
         (destino / "inflacao.tmp.md").write_text(em_markdown(texto), encoding="utf-8")
         r["origem"] = origem
         (destino / "inflacao.tmp.json").write_text(json.dumps(r, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -667,6 +767,8 @@ def principal():
         for ext in ("png", "md", "json", "csv"):
             os.replace(str(destino / ("inflacao.tmp." + ext)), str(destino / ("inflacao." + ext)))
         os.replace(str(destino / "inflacao-vertical.tmp.png"), str(destino / "inflacao-vertical.png"))
+        for nome in ("futuro", "futuro-vertical"):
+            os.replace(str(destino / (nome + ".tmp.png")), str(destino / (nome + ".png")))
         if not (a.exemplo or a.salvo):
             tmp = destino / "dados-salvos.tmp.json"
             tmp.write_text(json.dumps(dados, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -676,6 +778,7 @@ def principal():
         print("Arquivos salvos em: " + str(destino))
         if a.abrir:
             abrir(destino / "inflacao.png")
+            abrir(destino / "futuro.png")
         return 0
     except (Erro, OSError, ValueError, KeyError) as e:
         print("Erro: " + str(e))
