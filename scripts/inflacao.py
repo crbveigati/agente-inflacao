@@ -278,6 +278,8 @@ def calcular(dados, valor):
         "dolar_descontada_inflacao": valor * dolar / preco,
         "poder_compra_eua": 100 / (final["cpi"] / 100),
         "poder_compra_futuro": valor / (1 + anual["ipca"]),
+        "em_dolar_futuro": valor * (1 + anual["dolar"]),
+        "poder_compra_dolar_futuro": valor * (1 + anual["dolar"]) / (1 + anual["ipca"]),
         "meses": len(historico),
         "meses_dolar_acima": acima,
         "maior_queda_dolar": queda,
@@ -301,6 +303,13 @@ def relatorio(r, origem):
         "Inflação é a alta geral dos preços. Quando os preços sobem, o mesmo dinheiro compra menos.",
         "Período: fim de %s até fim de %s." % (mes(r["base"]), mes(r["fim"])),
         "Dados consultados em %s (horário de Brasília). %s" % (r["consultado_em"], origem),
+        "",
+        "DAQUI A 1 ANO, SE O RITMO SE REPETIR · simulação até %s" % mes(f["mes"]),
+        "• %s parados em real: continuam %s, mas compram o que %s compravam no fim de %s." % (
+            reais(v), reais(v), reais(r["poder_compra_futuro"]), mes(r["fim"])),
+        "• %s em dólar: valeriam %s e comprariam o que %s compravam no fim de %s, sem custos e impostos." % (
+            reais(v), reais(r["em_dolar_futuro"]), reais(r["poder_compra_dolar_futuro"]), mes(r["fim"])),
+        "O dólar também cai: esta conta só repete o ritmo recente. Não é previsão.",
         "",
         "AS TRÊS CURVAS",
         "• IPCA (Brasil): " + pct(z["ipca"] / 100 - 1),

@@ -21,7 +21,7 @@ Se o ambiente virtual ainda não existir, siga o guia do README.md para criá-lo
 1. Explique em português simples: inflação é a alta geral dos preços; quando os preços sobem, o mesmo dinheiro compra menos.
 2. Mostre o gráfico saidas/inflacao.png e os números de saidas/inflacao.md.
 3. Diga as fontes e o período. Use somente os números calculados pelo script.
-4. Explique que a linha tracejada é uma simulação de 12 meses.
+4. Mostre logo no começo a seção DAQUI A 1 ANO do relatório, com o resultado em real e em dólar. Explique que ela e a linha tracejada são uma simulação de 12 meses.
 5. Leia a seção LEITURA do relatório. Ela muda conforme o período escolhido. Lembre que o dólar também cai e que a conta não inclui custos.
 6. Diga: "Passado não garante futuro."
 
